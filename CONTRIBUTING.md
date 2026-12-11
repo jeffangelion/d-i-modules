@@ -126,7 +126,8 @@ esp-raid-v1.0.0
 The tag format is `<module>-v<version>`, and the version must match
 `debian/changelog`. The release workflow builds only the tagged package,
 runs the unit/static tests and lintian, writes a `.sha256` file and publishes
-the udeb as a GitHub release.
+the udeb as a GitHub release. The release body comes from the latest
+`debian/changelog` entry, so keep that entry descriptive and module-specific.
 
 ## License
 

@@ -94,6 +94,24 @@ jobs:
         run: |
           sha256sum "${{ steps.meta.outputs.udeb }}" > "${{ steps.meta.outputs.udeb }}.sha256"
 
+      - name: Generate release notes
+        env:
+          PACKAGE: ${{ steps.meta.outputs.package }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          UDEB: ${{ steps.meta.outputs.udeb }}
+        run: |
+          set -euo pipefail
+          {
+            printf '## %s %s\n\n' "$PACKAGE" "$VERSION"
+            printf '### Changes\n\n'
+            dpkg-parsechangelog -l "$PACKAGE/debian/changelog" -c 1 -S Changes |
+              sed -e '1,/^\.$/d' -e 's/^  //' -e '/^$/d'
+            printf '\n### Artifacts\n\n'
+            printf -- '- `%s`\n' "$UDEB"
+            printf -- '- `%s.sha256`\n' "$UDEB"
+          } > release-notes.md
+          cat release-notes.md
+
       - name: Upload release files
         uses: actions/upload-artifact@v4
         with:
@@ -101,6 +119,7 @@ jobs:
           path: |
             ${{ steps.meta.outputs.udeb }}
             ${{ steps.meta.outputs.udeb }}.sha256
+            release-notes.md
           if-no-files-found: error
 
   release:
@@ -119,7 +138,7 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-notes.md
           files: |
             ${{ needs.build.outputs.udeb }}
             ${{ needs.build.outputs.udeb }}.sha256
-          generate_release_notes: true

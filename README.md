@@ -189,10 +189,11 @@ netcfg-lag-v1.0.0
 esp-raid-v1.0.0
 ```
 
-The release workflow builds the tagged package, runs the unit/static tests,
-writes a `.sha256` file and publishes the udeb as a GitHub release. A manual
-`workflow_dispatch` run builds the selected package and version without
-publishing it.
+The release workflow builds the tagged package, runs the unit/static tests
+and lintian, writes a `.sha256` file and publishes the udeb as a GitHub
+release. The release body is generated from the latest entry of the module's
+`debian/changelog`. A manual `workflow_dispatch` run builds the selected
+package and version without publishing it.
 
 The regular CI workflow builds all modules and runs `make test` and lintian
 on Debian 12 and 13. It runs on every push and pull request.
