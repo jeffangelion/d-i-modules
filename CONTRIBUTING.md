@@ -46,7 +46,7 @@ Each package is a normal Debian source package:
 ## Build
 
 ```sh
-sudo apt install debhelper po-debconf dpkg-dev
+sudo apt install build-essential debhelper po-debconf dpkg-dev
 make
 ```
 
@@ -73,9 +73,9 @@ The tests do not need root, KVM or real hardware. CI also runs
 TEST_ISO=debian-13.8.0-amd64-netinst.iso make test-static
 ```
 
-CI builds and tests on Debian 12 and 13. Debian 11 is an experimental,
-non-blocking build target; older releases are not supported because they do
-not provide the required debhelper compatibility level.
+CI builds and tests on Debian 12 and 13. Debian 11 (bullseye) is archived
+and is not part of the regular matrix; older releases are not supported
+because they do not provide the required debhelper compatibility level.
 
 A change that affects the debconf flow, the target configuration or the
 installer menu should be tested in a real or virtual machine before a release.

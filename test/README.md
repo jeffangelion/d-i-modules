@@ -34,8 +34,8 @@ make
 ```
 
 CI additionally runs `lintian --fail-on error` on the generated `.changes`
-files. The matrix builds on Debian 12 and 13; Debian 11 is an experimental,
-non-blocking target.
+files. The matrix builds on Debian 12 and 13; Debian 11 and older are not
+part of the regular matrix.
 
 ## ISO compatibility check
 

@@ -10,15 +10,15 @@ in one repository. Current modules:
 
 The modules are architecture-independent udebs and are primarily intended
 for amd64 UEFI systems. CI builds them on Debian 12 (bookworm) and Debian 13
-(trixie); Debian 11 (bullseye) is an experimental build target, and older
-releases are not supported.
+(trixie). Debian 11 (bullseye) is archived and is not part of the regular
+CI matrix; older releases are not supported.
 
 ## Build
 
 Build dependencies:
 
 ```sh
-sudo apt install debhelper po-debconf dpkg-dev
+sudo apt install build-essential debhelper po-debconf dpkg-dev
 ```
 
 Build all modules:
@@ -186,9 +186,8 @@ writes a `.sha256` file and publishes the udeb as a GitHub release. A manual
 `workflow_dispatch` run builds the selected package and version without
 publishing it.
 
-The regular CI workflow builds all modules, runs `make test` and lintian on
-Debian 12 and 13, and runs an experimental build on Debian 11. It runs on
-every push and pull request.
+The regular CI workflow builds all modules and runs `make test` and lintian
+on Debian 12 and 13. It runs on every push and pull request.
 
 ## License
 
