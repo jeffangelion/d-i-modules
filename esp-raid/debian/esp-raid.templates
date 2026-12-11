@@ -1,0 +1,47 @@
+Template: debian-installer/esp-raid/title
+Type: text
+Description: Mirror the EFI system partition on RAID1
+
+Template: esp-raid/nvram-warning
+Type: note
+Description: esp-raid will not create or modify EFI NVRAM boot entries
+ This module installs the bootloader only to the removable media path
+ (EFI/BOOT/BOOTX64.EFI or BOOTAA64.EFI) on the mirrored ESP. It does not
+ change the firmware boot order or add per-disk NVRAM entries.
+ .
+ The firmware must support the removable path. Automatic booting from a
+ second disk therefore depends on the firmware and is not guaranteed by
+ this module.
+
+Template: esp-raid/enable
+Type: boolean
+Default: false
+Description: Mirror the EFI system partitions on RAID1?
+ Two or more EFI system partitions of the same size, on different disks,
+ will be combined into an mdadm RAID1 array with metadata 1.0. The array is
+ used as /boot/efi, and only the removable boot path is installed.
+ .
+ This requires the ESPs to be created in the partitioning step already.
+
+Template: esp-raid/devices
+Type: multiselect
+Choices: ${ESP_CHOICES}
+Description: ESP devices to include in the RAID1 array:
+ Select at least two ESPs on different disks.
+ .
+ Each entry shows the parent disk and size.
+
+Template: esp-raid/no_bootloader
+Type: error
+Description: GRUB is not installed in the target system.
+ esp-raid depends on the GRUB boot loader being installed first.
+ Return to the main menu, run "Install the GRUB boot loader", and then run
+ esp-raid again.
+ .
+ The detected boot loader state is: ${BOOTLOADER}
+ .
+ systemd-boot support is not implemented yet.
+
+Template: esp-raid/bad_layout
+Type: error
+Description: Cannot set up ESP RAID1: ${REASON}

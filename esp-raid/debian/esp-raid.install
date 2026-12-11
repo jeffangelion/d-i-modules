@@ -1,0 +1,2 @@
+scripts/lib.sh usr/lib/esp-raid
+scripts/08esp-raid usr/lib/finish-install.d

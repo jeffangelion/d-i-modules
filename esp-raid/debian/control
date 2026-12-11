@@ -1,0 +1,27 @@
+Source: esp-raid
+Section: debian-installer
+Priority: optional
+Maintainer: Ivan Vatlin <jenrus@riseup.net>
+Build-Depends: debhelper-compat (= 13), po-debconf
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: esp-raid
+Package-Type: udeb
+Architecture: all
+Depends: ${misc:Depends},
+         busybox-udeb,
+         cdebconf-udeb,
+         di-utils,
+         archdetect,
+         partman-efi,
+         mdadm-udeb,
+         md-modules,
+         dosfstools-udeb,
+         util-linux-udeb,
+         bootable-system
+XB-Installer-Menu-Item: 7500
+Homepage: https://github.com/jeffangelion/d-i-modules
+Description: Mirror the EFI system partition on RAID1
+ This component converts two or more EFI system partitions of equal size
+ into an mdadm RAID1 array with metadata 1.0 at the end of the installation.

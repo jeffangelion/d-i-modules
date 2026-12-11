@@ -1,0 +1,16 @@
+esp-raid (1.0.0) unstable; urgency=medium
+
+  * First public release.
+  * Mirrors two or more explicitly selected ESPs into an mdadm RAID1 array
+    with metadata 1.0 at the end of the installation.
+  * Uses the first free md device, updates /etc/fstab and
+    /etc/mdadm/mdadm.conf, regenerates the initramfs and re-runs
+    grub-install on the md-backed ESP with --no-nvram.
+  * Does not create, modify or delete EFI NVRAM entries.
+  * Known limitations: UEFI only; GRUB only (systemd-boot is not supported
+    yet); the ESPs must be created manually and selected explicitly; the
+    firmware must support the removable path EFI/BOOT/BOOTX64.EFI (or
+    BOOTAA64.EFI); automatic boot from the second disk depends on firmware
+    behaviour.
+
+ -- Ivan Vatlin <jenrus@riseup.net>  Fri, 11 Dec 2026 00:00:00 +0000

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Installed by dh_installdeb for udebs as
+# /var/lib/dpkg/info/esp-raid.isinstallable.
+set -e
+
+[ -d /sys/firmware/efi ] || exit 1
+if [ -f /var/lib/partman/ignore_uefi ]; then
+	exit 1
+fi
+
+case "$(archdetect)" in
+	amd64/efi|arm64/efi)
+		;;
+	*)
+		exit 1
+		;;
+esac
+
+exit 0

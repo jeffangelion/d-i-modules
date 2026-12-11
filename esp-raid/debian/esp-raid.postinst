@@ -1,0 +1,102 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+set -e
+
+. /usr/share/debconf/confmodule
+. /usr/lib/esp-raid/lib.sh
+
+# Re-running the component must not leave stale state behind.
+rm -f /var/lib/esp-raid/enable /var/lib/esp-raid/devices
+
+log "WARNING: esp-raid does not create or modify EFI NVRAM entries; only the removable path is installed"
+db_get debconf/priority 2>/dev/null || true
+debconf_priority=${RET:-high}
+if [ "$debconf_priority" != critical ]; then
+	db_input high esp-raid/nvram-warning || true
+	db_go || true
+fi
+
+db_input medium esp-raid/enable || true
+db_go || exit 10
+db_get esp-raid/enable
+if [ "$RET" != true ]; then
+	exit 0
+fi
+
+bootloader=$(target_bootloader)
+if [ "$bootloader" != grub ]; then
+	log "ERROR: target bootloader is '$bootloader'; esp-raid requires GRUB"
+	db_fset esp-raid/no_bootloader seen false || true
+	db_subst esp-raid/no_bootloader BOOTLOADER "$bootloader" || true
+	db_input critical esp-raid/no_bootloader || true
+	db_go || true
+	exit 10
+fi
+
+esp_choices=$(list_esps | awk '
+	NF {
+		printf "%s%s [disk %s %.1f MB]",
+			(n++ ? ", " : ""), $1, $3, $2 / 1048576
+	}
+')
+esp_devices=$(list_esps | awk 'NF { print $1 }' |
+	tr '\n' ' ' | sed -e 's/ $//')
+
+if [ -z "$esp_devices" ]; then
+	log "ERROR: no ESP devices found"
+	if [ "$debconf_priority" != critical ]; then
+		db_fset esp-raid/bad_layout seen false || true
+		db_subst esp-raid/bad_layout REASON "no ESP devices found" || true
+		db_input critical esp-raid/bad_layout || true
+		db_go || true
+	fi
+	exit 10
+fi
+
+db_subst esp-raid/devices ESP_CHOICES "$esp_choices" || true
+
+# Preseeded plain device paths must be converted to the labelled choices,
+# otherwise cdebconf cannot preselect them.
+db_get esp-raid/devices 2>/dev/null || true
+current=$(parse_esp_devices "${RET:-}")
+if [ -n "$current" ]; then
+	converted=
+	for dev in $current; do
+		label=$(esp_label_for "$dev" 2>/dev/null) || label=$dev
+		converted="${converted:+$converted, }$label"
+	done
+	db_set esp-raid/devices "$converted" || true
+fi
+
+db_input medium esp-raid/devices || true
+db_go || exit 10
+db_get esp-raid/devices
+ESPRAID_DEVICES=$(parse_esp_devices "$RET")
+
+if [ -z "$ESPRAID_DEVICES" ]; then
+	log "ERROR: no ESP devices explicitly selected"
+	if [ "$debconf_priority" != critical ]; then
+		db_fset esp-raid/bad_layout seen false || true
+		db_subst esp-raid/bad_layout REASON "no ESP devices explicitly selected" || true
+		db_input critical esp-raid/bad_layout || true
+		db_go || true
+	fi
+	exit 10
+fi
+
+if ! check_esp_layout; then
+	log "ERROR: $ESPRAID_ERROR"
+	if [ "$debconf_priority" != critical ]; then
+		db_fset esp-raid/bad_layout seen false || true
+		db_subst esp-raid/bad_layout REASON "$ESPRAID_ERROR" || true
+		db_input critical esp-raid/bad_layout || true
+		db_go || true
+	fi
+	exit 10
+fi
+
+mkdir -p /var/lib/esp-raid
+printf '%s\n' "$ESPRAID_DEVICES" > /var/lib/esp-raid/devices
+touch /var/lib/esp-raid/enable
+
+exit 0
