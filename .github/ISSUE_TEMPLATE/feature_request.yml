@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest an improvement for an existing module
+title: "[feature]: "
+labels:
+  - enhancement
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options:
+        - netcfg-lag
+        - esp-raid
+        - ISO tooling
+        - repository/CI
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or inconvenient today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should the module do instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches, preseed options or workarounds
+      render: text
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This can be implemented without changing the installer ISO format
+        - label: This is specific to UEFI
+        - label: This is specific to BIOS/Legacy

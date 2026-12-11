@@ -1,0 +1,61 @@
+name: New module
+description: Propose a new debian-installer udeb for this repository
+title: "[module]: "
+labels:
+  - new-module
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Module name
+      description: Lowercase package name, for example netcfg-lag
+      placeholder: my-module
+    validations:
+      required: true
+
+  - type: textarea
+    id: purpose
+    attributes:
+      label: Purpose
+      description: What installer problem does it solve?
+    validations:
+      required: true
+
+  - type: input
+    id: stage
+    attributes:
+      label: Installer stage
+      description: Menu item number and the components before/after it
+      placeholder: "1750, between ethdetect (1700) and netcfg (1800)"
+
+  - type: textarea
+    id: integration
+    attributes:
+      label: Installer integration
+      description: |
+        Dependencies, virtual packages, isinstallable checks, finish-install
+        hooks, target packages and files it must modify.
+    validations:
+      required: true
+
+  - type: textarea
+    id: target
+    attributes:
+      label: Target system changes
+      description: Packages, configuration files and services changed in /target
+
+  - type: textarea
+    id: testing
+    attributes:
+      label: Testing plan
+      description: How should this be tested without root, and on real hardware?
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This cannot be implemented as a preseed or an existing d-i option
+          required: true
+        - label: The module can be packaged as an architecture-independent udeb
+          required: true
