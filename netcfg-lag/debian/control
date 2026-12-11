@@ -1,0 +1,23 @@
+Source: netcfg-lag
+Section: debian-installer
+Priority: optional
+Maintainer: Ivan Vatlin <jenrus@riseup.net>
+Build-Depends: debhelper-compat (= 13), po-debconf
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: netcfg-lag
+Package-Type: udeb
+Architecture: all
+Depends: ${misc:Depends},
+         busybox-udeb,
+         cdebconf-udeb,
+         di-utils,
+         ethdetect,
+         nic-modules,
+         kmod-udeb
+XB-Installer-Menu-Item: 1750
+Homepage: https://github.com/jeffangelion/d-i-modules
+Description: Configure a network bond (LAG)
+ This component creates a Linux bonding interface before netcfg runs,
+ so the installer can use a LAG for DHCP or static network configuration.

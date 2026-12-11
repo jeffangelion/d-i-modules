@@ -1,0 +1,60 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+# finish-install hook: write persistent bonding configuration into the target.
+set -u
+
+. /usr/lib/netcfg-lag/lib.sh
+
+STATE_DIR=/var/lib/netcfg-lag
+KEEPALIVE_PID=/var/run/netcfg-lag-keepalive.pid
+IFACE_FILE=/target/etc/network/interfaces
+
+if [ -f "$KEEPALIVE_PID" ]; then
+	kill "$(cat "$KEEPALIVE_PID" 2>/dev/null)" 2>/dev/null || true
+	rm -f "$KEEPALIVE_PID"
+fi
+
+[ -f "$STATE_DIR/active" ] || exit 0
+[ -f "$STATE_DIR/config" ] || exit 0
+# shellcheck disable=SC1091
+. "$STATE_DIR/config"
+PRIMARY=${PRIMARY:-}
+HASH_POLICY=${HASH_POLICY:-layer2+3}
+
+[ -f "$IFACE_FILE" ] || {
+	log "$IFACE_FILE not found; cannot write bonding configuration"
+	exit 0
+}
+
+if ! grep -Eq "^[[:space:]]*iface[[:space:]]+$BOND[[:space:]]" "$IFACE_FILE"; then
+	log "no iface stanza for $BOND in $IFACE_FILE; netcfg did not select the bond"
+	exit 0
+fi
+
+if in-target sh -c 'dpkg-query -s network-manager >/dev/null 2>&1'; then
+	log "target uses NetworkManager; /etc/network/interfaces bonding options may be ignored"
+fi
+
+if ! in-target sh -c 'dpkg-query -s ifenslave >/dev/null 2>&1'; then
+	log "installing ifenslave in the target"
+	apt-install ifenslave >/dev/null 2>&1 || log "failed to install ifenslave"
+fi
+
+if in-target sh -c 'dpkg-query -s ifenslave >/dev/null 2>&1'; then
+	log "target dependency satisfied: ifenslave is installed"
+else
+	log "ERROR: target dependency missing: ifenslave is not installed; persistent bonding will not work"
+fi
+
+# Make sure the bonding module is loaded at boot even if ifupdown's
+# if-pre-up.d hook is not invoked early enough.
+mkdir -p /target/etc/modules-load.d
+printf 'bonding\n' > /target/etc/modules-load.d/netcfg-lag.conf
+
+if ! write_bond_options "$IFACE_FILE" "$BOND" "$SLAVES" "$MODE" "$PRIMARY" "$HASH_POLICY"; then
+	log "failed to write bonding configuration for $BOND to $IFACE_FILE"
+	exit 0
+fi
+
+log "wrote bonding configuration for $BOND to $IFACE_FILE"
+exit 0

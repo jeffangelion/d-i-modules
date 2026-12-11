@@ -1,0 +1,312 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+set -e
+
+. /usr/share/debconf/confmodule
+. /usr/lib/netcfg-lag/lib.sh
+
+STATE_DIR=/var/lib/netcfg-lag
+KEEPALIVE_PID=/var/run/netcfg-lag-keepalive.pid
+
+# If the module is re-run after the user went back, tear down a bond that we
+# created earlier and let netcfg configure plain interfaces again.
+if [ -f "$STATE_DIR/active" ] && [ -f "$STATE_DIR/config" ]; then
+	if [ -f "$KEEPALIVE_PID" ]; then
+		kill "$(cat "$KEEPALIVE_PID" 2>/dev/null)" 2>/dev/null || true
+		rm -f "$KEEPALIVE_PID"
+	fi
+	# shellcheck disable=SC1091
+	. "$STATE_DIR/config"
+	if bond_exists "$BOND"; then
+		log "removing previously configured bond $BOND"
+		echo "-$BOND" > /sys/class/net/bonding_masters 2>/dev/null || true
+	fi
+	rm -f "$STATE_DIR/active" "$STATE_DIR/config"
+	db_set netcfg/choose_interface auto || true
+	db_fset netcfg/choose_interface seen false || true
+fi
+
+# Enable the frontend's Go Back button. With this set, db_go returns 30
+# when the user asks to go back; we then re-display the previous question.
+db_capb backup || true
+
+state=enable
+while :; do
+	case "$state" in
+	enable)
+		db_input medium netcfg-lag/enable || true
+		rc=0
+		db_go || rc=$?
+		if [ "$rc" -eq 30 ]; then
+			exit 10
+		fi
+		if [ "$rc" -ne 0 ]; then
+			exit 10
+		fi
+		db_get netcfg-lag/enable
+		if [ "$RET" != true ]; then
+			exit 0
+		fi
+		state=slaves
+		;;
+
+	slaves)
+		choices=
+		for iface in $(physical_ifaces); do
+			choices="${choices:+$choices, }$(iface_label "$iface")"
+		done
+
+		if [ -z "$choices" ]; then
+			db_fset netcfg-lag/too-few seen false || true
+			db_input critical netcfg-lag/too-few || true
+			db_go || true
+			exit 10
+		fi
+
+		db_subst netcfg-lag/slaves CHOICES "$choices"
+		# Preseeded values may be plain interface names. Convert them to the
+		# current labels so cdebconf can preselect them.
+		db_get netcfg-lag/slaves 2>/dev/null || true
+		current=$(parse_slaves_value "${RET:-}")
+		if [ -n "$current" ]; then
+			converted=
+			for slave in $current; do
+				label=$(iface_label "$slave" 2>/dev/null) || label=$slave
+				converted="${converted:+$converted, }$label"
+			done
+			db_set netcfg-lag/slaves "$converted" || true
+		fi
+
+		db_input medium netcfg-lag/slaves || true
+		rc=0
+		db_go || rc=$?
+		if [ "$rc" -eq 30 ]; then
+			db_fset netcfg-lag/enable seen false || true
+			state=enable
+			continue
+		fi
+		if [ "$rc" -ne 0 ]; then
+			exit 10
+		fi
+		db_get netcfg-lag/slaves
+		slaves=$(parse_slaves_value "$RET")
+
+		if [ -z "$slaves" ]; then
+			db_fset netcfg-lag/too-few seen false || true
+			db_input critical netcfg-lag/too-few || true
+			db_go || true
+			db_fset netcfg-lag/slaves seen false || true
+			continue
+		fi
+
+		known=" $(physical_ifaces | tr '\n' ' ') "
+		count=0
+		for slave in $slaves; do
+			case "$known" in
+				*" $slave "*) count=$((count + 1)) ;;
+				*) log "ignoring unknown interface $slave" ;;
+			esac
+		done
+
+		if [ "$count" -lt 2 ]; then
+			db_fset netcfg-lag/too-few seen false || true
+			db_input critical netcfg-lag/too-few || true
+			db_go || true
+			db_fset netcfg-lag/slaves seen false || true
+			continue
+		fi
+
+		clean_slaves=
+		for slave in $slaves; do
+			case "$known" in
+				*" $slave "*) clean_slaves="${clean_slaves:+$clean_slaves }$slave" ;;
+			esac
+		done
+		slaves=$clean_slaves
+		state=mode
+		;;
+
+	mode)
+		db_input medium netcfg-lag/mode || true
+		rc=0
+		db_go || rc=$?
+		if [ "$rc" -eq 30 ]; then
+			db_fset netcfg-lag/slaves seen false || true
+			state=slaves
+			continue
+		fi
+		if [ "$rc" -ne 0 ]; then
+			exit 10
+		fi
+		db_get netcfg-lag/mode
+		mode=$RET
+		if ! valid_mode "$mode"; then
+			mode=802.3ad
+		fi
+		case "$mode" in
+			802.3ad) state=hash ;;
+			active-backup) state=primary ;;
+			*) state=name ;;
+		esac
+		;;
+
+	hash)
+		db_input medium netcfg-lag/hash_policy || true
+		rc=0
+		db_go || rc=$?
+		if [ "$rc" -eq 30 ]; then
+			db_fset netcfg-lag/mode seen false || true
+			state=mode
+			continue
+		fi
+		if [ "$rc" -ne 0 ]; then
+			exit 10
+		fi
+		db_get netcfg-lag/hash_policy
+		hash_policy=$RET
+		case "$hash_policy" in
+			layer2+3|layer3+4) ;;
+			*)
+				log "invalid hash policy '$hash_policy'; using layer2+3"
+				hash_policy=layer2+3
+				;;
+		esac
+		state=name
+		;;
+
+	primary)
+		primary_choices=
+		for slave in $slaves; do
+			primary_choices="${primary_choices:+$primary_choices, }$slave"
+		done
+		db_subst netcfg-lag/primary PRIMARY_CHOICES "$primary_choices" || true
+		db_input medium netcfg-lag/primary || true
+		rc=0
+		db_go || rc=$?
+		if [ "$rc" -eq 30 ]; then
+			db_fset netcfg-lag/mode seen false || true
+			state=mode
+			continue
+		fi
+		if [ "$rc" -ne 0 ]; then
+			exit 10
+		fi
+		db_get netcfg-lag/primary
+		primary=$RET
+		case " $slaves " in
+			*" $primary "*) ;;
+			*)
+				log "invalid primary interface '$primary'; using ${slaves%% *}"
+				primary=${slaves%% *}
+				;;
+		esac
+		state=name
+		;;
+
+	name)
+		db_input medium netcfg-lag/name || true
+		rc=0
+		db_go || rc=$?
+		if [ "$rc" -eq 30 ]; then
+			case "$mode" in
+				active-backup)
+					db_fset netcfg-lag/primary seen false || true
+					state=primary
+					;;
+				802.3ad)
+					db_fset netcfg-lag/hash_policy seen false || true
+					state=hash
+					;;
+				*)
+					db_fset netcfg-lag/mode seen false || true
+					state=mode
+					;;
+			esac
+			continue
+		fi
+		if [ "$rc" -ne 0 ]; then
+			exit 10
+		fi
+		db_get netcfg-lag/name
+		bond=$RET
+		if ! valid_bond_name "$bond"; then
+			bond=bond0
+		fi
+		state=create
+		;;
+
+	create)
+		if create_bond "$bond" "$mode" "$slaves" "$primary" "$hash_policy"; then
+			break
+		fi
+		if [ "${CREATE_BOND_REASON:-}" = no_link ]; then
+			db_fset netcfg-lag/no_link seen false || true
+			db_input critical netcfg-lag/no_link || true
+		else
+			db_fset netcfg-lag/create_failed seen false || true
+			db_input critical netcfg-lag/create_failed || true
+		fi
+		db_go || true
+		db_fset netcfg-lag/name seen false || true
+		state=name
+		;;
+	esac
+done
+
+mkdir -p "$STATE_DIR"
+cat > "$STATE_DIR/config" <<EOF
+BOND=$bond
+SLAVES="$slaves"
+MODE=$mode
+PRIMARY=$primary
+HASH_POLICY=$hash_policy
+EOF
+touch "$STATE_DIR/active"
+
+# netcfg's interface detection takes down interfaces whose carrier it cannot
+# see, and it does not bring them back. Keep the bond members up for the rest
+# of the installer session so a short link flap or a netcfg retry cannot leave
+# the bond permanently dead.
+(
+	# Do not keep the debconf frontend connection open in the background:
+	# a lingering copy of fd 3 can confuse later debconf clients (notably
+	# finish-install's 07preseed hook).
+	exec 3>&-
+	unset DEBIAN_HAS_FRONTEND DEBIAN_FRONTEND DEBCONF_FRONTEND DEBCONF_REDIR
+	while [ -f "$STATE_DIR/active" ]; do
+		for slave in $slaves; do
+			[ -e "/sys/class/net/$slave" ] || continue
+			if [ "$(cat "/sys/class/net/$slave/operstate" 2>/dev/null)" != up ]; then
+				ip link set dev "$slave" up 2>/dev/null || true
+			fi
+		done
+		if [ -d "/sys/class/net/$bond/bonding" ] &&
+		   [ "$(cat "/sys/class/net/$bond/carrier" 2>/dev/null)" != 1 ]; then
+			ip link set dev "$bond" up 2>/dev/null || true
+		fi
+		sleep 1
+	done
+) </dev/null >/dev/null 2>&1 3>&- &
+echo $! > "$KEEPALIVE_PID"
+
+# Make netcfg use the bond as the primary interface without asking again.
+db_set netcfg/choose_interface "$bond" || true
+db_fset netcfg/choose_interface seen true || true
+
+# netcfg gives up after 3 seconds without carrier and then takes the
+# interface down. A virtio/physical link can flap while the bond settles, so
+# give netcfg more time to see the carrier before it touches our interfaces.
+# Respect an explicit preseed of netcfg/link_wait_timeout.
+db_fget netcfg/link_wait_timeout seen 2>/dev/null || true
+if [ "${RET:-false}" != true ]; then
+	db_set netcfg/link_wait_timeout 30 || true
+fi
+db_fset netcfg/link_wait_timeout seen true || true
+
+# Install ifenslave into the target system. Before base-installer this is
+# queued and installed near the end of base-installer's postinst.
+if command -v apt-install >/dev/null 2>&1; then
+	apt-install ifenslave >/dev/null 2>&1 || true
+fi
+
+exit 0

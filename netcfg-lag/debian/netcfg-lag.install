@@ -1,0 +1,2 @@
+scripts/lib.sh usr/lib/netcfg-lag
+scripts/56netcfg-lag usr/lib/finish-install.d

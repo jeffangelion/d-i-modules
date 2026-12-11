@@ -1,0 +1,69 @@
+Template: debian-installer/netcfg-lag/title
+Type: text
+Description: Configure a network bond (LAG)
+
+Template: netcfg-lag/enable
+Type: boolean
+Default: false
+Description: Configure a network bond (LAG)?
+ A link aggregation group combines several physical network interfaces into
+ one logical interface. This can be used for redundancy or throughput.
+ .
+ Select this option only if the switch ports are configured accordingly
+ (for 802.3ad/LACP).
+
+Template: netcfg-lag/slaves
+Type: multiselect
+Choices: ${CHOICES}
+Description: Interfaces to include in the bond:
+ Select at least two physical wired interfaces.
+ .
+ Each entry shows the interface name, MAC address, driver and link state.
+
+Template: netcfg-lag/mode
+Type: select
+Choices: 802.3ad, active-backup, balance-xor, broadcast, balance-tlb, balance-alb
+Default: 802.3ad
+Description: Bonding mode:
+ 802.3ad requires an LACP-capable switch. active-backup works without any
+ switch configuration and only one link is active at a time.
+
+Template: netcfg-lag/hash_policy
+Type: select
+Choices: layer2+3, layer3+4
+Default: layer2+3
+Description: LACP transmit hash policy:
+ layer2+3 hashes MAC and IP addresses. It is widely supported by switches
+ and is the safe default.
+ .
+ layer3+4 also hashes TCP/UDP ports. It can spread many flows between the
+ same hosts better, but the switch and NIC must support it.
+
+Template: netcfg-lag/primary
+Type: select
+Choices: ${PRIMARY_CHOICES}
+Description: Primary interface for active-backup:
+ The primary interface is preferred as the active link. The bond switches
+ to another slave only if the primary link goes down.
+ .
+ Choose the interface whose switch port carries the network you want to
+ use during installation and after reboot.
+
+Template: netcfg-lag/name
+Type: string
+Default: bond0
+Description: Bond interface name:
+
+Template: netcfg-lag/too-few
+Type: error
+Description: At least two physical wired interfaces are required for a bond.
+
+Template: netcfg-lag/create_failed
+Type: error
+Description: Failed to create the bond interface. See /var/log/syslog for details.
+
+Template: netcfg-lag/no_link
+Type: error
+Description: No link detected on the selected interfaces.
+ Check that the cables are connected and that the switch ports or virtual
+ NICs are up, then select the interfaces again.

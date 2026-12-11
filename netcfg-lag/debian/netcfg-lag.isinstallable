@@ -1,0 +1,26 @@
+#!/bin/sh
+# Installed by dh_installdeb for udebs as
+# /var/lib/dpkg/info/netcfg-lag.isinstallable.
+set -e
+
+count=0
+for d in /sys/class/net/*; do
+	[ -e "$d" ] || continue
+	iface=${d##*/}
+	case "$iface" in
+		lo|bond*|br*|vlan*|veth*|tap*|docker*|virbr*)
+			continue
+			;;
+	esac
+	# Only physical devices; bond/bridge/vlan devices have no device link.
+	[ -e "$d/device" ] || continue
+	if [ -e "$d/wireless" ]; then
+		continue
+	fi
+	if [ -e "$d/phy80211" ]; then
+		continue
+	fi
+	count=$((count + 1))
+done
+
+[ "$count" -ge 2 ]

@@ -1,0 +1,17 @@
+netcfg-lag (1.0.0) unstable; urgency=medium
+
+  * First public release.
+  * Creates a Linux bonding interface before netcfg runs, with
+    802.3ad/active-backup and the other bonding modes.
+  * Interface multiselect shows name, MAC, driver and link state; supports
+    Go Back at every step, primary selection for active-backup and a
+    transmit hash policy for 802.3ad.
+  * Keeps the bond members up during the installer session and writes the
+    persistent ifupdown configuration into the target.
+  * Installs ifenslave into the target system.
+  * Known limitations: one bond per installation; the target must use
+    ifupdown (NetworkManager ignores /etc/network/interfaces); 802.3ad
+    requires matching LACP configuration on the switch; active-backup
+    fails over on link loss, not on a failed DHCP exchange.
+
+ -- Ivan Vatlin <jenrus@riseup.net>  Fri, 11 Dec 2026 00:00:00 +0000
