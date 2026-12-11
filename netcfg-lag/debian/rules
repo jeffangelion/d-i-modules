@@ -6,3 +6,5 @@
 override_dh_install:
 	dh_install
 	chmod 755 debian/netcfg-lag/usr/lib/finish-install.d/56netcfg-lag
+	install -D -m 644 debian/netcfg-lag.lintian-overrides \
+		debian/netcfg-lag/usr/share/lintian/overrides/netcfg-lag

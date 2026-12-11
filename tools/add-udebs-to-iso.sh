@@ -75,9 +75,16 @@ architecture matches, that the udebs are valid, and that their Depends/
 Pre-Depends are satisfied by the ISO's debian-installer index, the installer
 initrd's dpkg status, or the udebs being added.
 
-It also checks target .deb packages needed by the added udebs (for example
-ifenslave for netcfg-lag) against the ISO's normal
+It also checks target .deb packages declared by the added udebs in their
+Installer-Target-Packages control field against the ISO's normal
 main/binary-<arch>/Packages index. Use --target-package to add more.
+
+Installer-Requires-EFI and Installer-Target-Architectures can be used by a
+udeb to declare that it needs an EFI boot image or only supports some target
+architectures. These fields are written as XB-Installer-* in debian/control
+and appear without the XB- prefix in the built udeb. All fields are read from
+the udeb's control file, so the tool does not contain a hardcoded module
+list.
 EOF
 }
 
@@ -364,7 +371,6 @@ done
 sort -u "$available" -o "$available"
 
 # --- Validate udebs -------------------------------------------------------------
-declare -A added_names=()
 for udeb in "${udeb_specs[@]}"; do
   pkg=$(dpkg-deb -f "$udeb" Package)
   version=$(dpkg-deb -f "$udeb" Version)
@@ -377,16 +383,38 @@ for udeb in "${udeb_specs[@]}"; do
   if [[ "$package_arch" != all && "$package_arch" != "$arch" ]]; then
     die "$pkg: architecture '$package_arch' does not match target '$arch'"
   fi
-  added_names["$pkg"]=1
   info "Validated udeb: $pkg $version ($package_arch)"
 done
 
-if [[ -n "${added_names[espraid]:-}" ]]; then
-  [[ -f "$iso_root/boot/grub/efi.img" ]] ||
-    die "espraid requires an ISO with an EFI boot image (boot/grub/efi.img)"
-  [[ "$arch" == amd64 || "$arch" == arm64 ]] ||
-    die "espraid supports only amd64/arm64 EFI in this version"
-fi
+for udeb in "${udeb_specs[@]}"; do
+  pkg=$(dpkg-deb -f "$udeb" Package)
+
+  requires_efi=$(dpkg-deb -f "$udeb" Installer-Requires-EFI 2>/dev/null || true)
+  case "${requires_efi,,}" in
+    ''|0|false|no)
+      ;;
+    1|true|yes)
+      [[ -f "$iso_root/boot/grub/efi.img" ]] ||
+        die "$pkg requires an ISO with an EFI boot image (boot/grub/efi.img)"
+      ;;
+    *)
+      die "$pkg: invalid Installer-Requires-EFI value: $requires_efi"
+      ;;
+  esac
+
+  target_arches=$(dpkg-deb -f "$udeb" Installer-Target-Architectures 2>/dev/null || true)
+  if [[ -n "$target_arches" ]]; then
+    read -ra allowed_arches <<< "${target_arches//,/ }"
+    supported=0
+    for allowed_arch in "${allowed_arches[@]}"; do
+      [[ "$allowed_arch" == "$arch" ]] || continue
+      supported=1
+      break
+    done
+    (( supported == 1 )) ||
+      die "$pkg supports only ${target_arches//,/ } (target architecture: $arch)"
+  fi
+done
 
 # --- Dependency check -----------------------------------------------------------
 missing_dep_clauses() {
@@ -443,12 +471,14 @@ fi
 
 # --- Target .deb dependency check ----------------------------------------------
 if (( no_target_check == 0 )); then
-  # Known target packages needed by these modules. Explicit --target-package
-  # values are added on top of this list.
-  for pkg in "${!added_names[@]}"; do
-    case "$pkg" in
-      netcfg-lag) target_pkgs+=(ifenslave) ;;
-    esac
+  # Target packages are declared by each udeb, so adding a new module does not
+  # require changing this script. Explicit --target-package values are added
+  # on top of the declarations.
+  for udeb in "${udeb_specs[@]}"; do
+    declared_targets=$(dpkg-deb -f "$udeb" Installer-Target-Packages 2>/dev/null || true)
+    [[ -n "$declared_targets" ]] || continue
+    read -ra declared_pkgs <<< "${declared_targets//,/ }"
+    target_pkgs+=("${declared_pkgs[@]}")
   done
 
   # Deduplicate while preserving order.

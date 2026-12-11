@@ -91,6 +91,15 @@ tested with two links on the same bridge.
 - Do not modify EFI NVRAM entries from `esp-raid`.
 - Do not install packages or run `grub-install` unless the module explicitly
   requires it and the target files are present.
+- Declare target `.deb` packages in `XB-Installer-Target-Packages`. Use
+  `XB-Installer-Requires-EFI` and `XB-Installer-Target-Architectures` for
+  module-specific ISO or architecture requirements. The ISO tool reads the
+  corresponding `Installer-*` fields from the built udeb instead of
+  hardcoding module names.
+- Lintian does not know the custom `Installer-*` fields. Add a
+  `debian/<module>.lintian-overrides` and install it into
+  `/usr/share/lintian/overrides/<module>` from `debian/rules`, because
+  `dh_lintian` skips udebs.
 - Write files under `/target`, not in a manually entered `chroot`.
 - Remove generated files from the working tree before committing; build
   artifacts are ignored by `.gitignore`.

@@ -21,6 +21,9 @@ Depends: ${misc:Depends},
          util-linux-udeb,
          bootable-system
 XB-Installer-Menu-Item: 7500
+XB-Installer-Target-Packages: mdadm
+XB-Installer-Requires-EFI: true
+XB-Installer-Target-Architectures: amd64 arm64
 Homepage: https://github.com/jeffangelion/d-i-modules
 Description: Mirror the EFI system partition on RAID1
  This component converts two or more EFI system partitions of equal size

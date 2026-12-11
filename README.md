@@ -70,9 +70,16 @@ tools/add-udebs-to-iso.sh \
 ```
 
 The tool validates the ISO, architecture, udeb dependencies and the target
-packages required by the modules (`ifenslave`, `mdadm`) before repacking.
-It updates the `debian-installer` index, `Release` and `md5sum.txt`, and
-does not modify the initrd.
+packages declared by the modules in `XB-Installer-Target-Packages`
+(`Installer-Target-Packages` in the built udeb; `ifenslave` for netcfg-lag,
+`mdadm` for esp-raid). It also honors `XB-Installer-Requires-EFI` and
+`XB-Installer-Target-Architectures` (stored without the `XB-` prefix in the
+udeb), so adding a module does not require changing the tool. Use
+`--target-package` for additional target packages that are not declared by
+a udeb.
+
+The tool updates the `debian-installer` index, `Release` and `md5sum.txt`,
+and does not modify the initrd.
 
 To load the components automatically, add to the preseed:
 
@@ -83,10 +90,11 @@ d-i anna/choose_modules string netcfg-lag esp-raid
 ### Target packages and offline installs
 
 `netcfg-lag` installs `ifenslave` into the target; `esp-raid` requires
-`mdadm`. These target packages must be available to the target's apt. A
-netinst ISO still needs a Debian mirror for the base system. For a fully
-offline install use DVD-1 or a local repository containing the required
-target packages.
+`mdadm`. Both are declared in `XB-Installer-Target-Packages`, so the ISO
+tool checks them automatically. These target packages must be available to
+the target's apt. A netinst ISO still needs a Debian mirror for the base
+system. For a fully offline install use DVD-1 or a local repository
+containing the required target packages.
 
 ## netcfg-lag
 

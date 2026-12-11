@@ -6,3 +6,5 @@
 override_dh_install:
 	dh_install
 	chmod 755 debian/esp-raid/usr/lib/finish-install.d/08esp-raid
+	install -D -m 644 debian/esp-raid.lintian-overrides \
+		debian/esp-raid/usr/share/lintian/overrides/esp-raid

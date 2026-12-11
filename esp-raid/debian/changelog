@@ -7,6 +7,8 @@ esp-raid (1.0.0) unstable; urgency=medium
     /etc/mdadm/mdadm.conf, regenerates the initramfs and re-runs
     grub-install on the md-backed ESP with --no-nvram.
   * Does not create, modify or delete EFI NVRAM entries.
+  * Declares mdadm, the EFI requirement and the amd64/arm64 target
+    architectures in XB-Installer-* udeb control fields.
   * Known limitations: UEFI only; GRUB only (systemd-boot is not supported
     yet); the ESPs must be created manually and selected explicitly; the
     firmware must support the removable path EFI/BOOT/BOOTX64.EFI (or

@@ -17,6 +17,7 @@ Depends: ${misc:Depends},
          nic-modules,
          kmod-udeb
 XB-Installer-Menu-Item: 1750
+XB-Installer-Target-Packages: ifenslave
 Homepage: https://github.com/jeffangelion/d-i-modules
 Description: Configure a network bond (LAG)
  This component creates a Linux bonding interface before netcfg runs,
