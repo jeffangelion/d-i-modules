@@ -1,0 +1,125 @@
+name: release
+
+on:
+  push:
+    tags:
+      - '*-v[0-9]*'
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package directory name (for example netcfg-lag)
+        required: true
+        type: string
+      version:
+        description: Version (for example 1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:13
+    outputs:
+      package: ${{ steps.meta.outputs.package }}
+      version: ${{ steps.meta.outputs.version }}
+      udeb: ${{ steps.meta.outputs.udeb }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates debhelper po-debconf dpkg-dev fakeroot \
+            shellcheck lintian
+
+      - name: Resolve package and version
+        id: meta
+        shell: bash
+        env:
+          INPUT_PACKAGE: ${{ inputs.package }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            package="${GITHUB_REF_NAME%-v*}"
+            version="${GITHUB_REF_NAME##*-v}"
+          else
+            package="${INPUT_PACKAGE}"
+            version="${INPUT_VERSION}"
+          fi
+          if [[ -z "$package" || -z "$version" ]]; then
+            echo "cannot parse package and version from ${GITHUB_REF_NAME:-inputs}" >&2
+            exit 1
+          fi
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "$package" == "$GITHUB_REF_NAME" ]]; then
+            echo "tag must look like <package>-v<version>: ${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+          if [[ ! "$package" =~ ^[a-z0-9][a-z0-9+.-]*$ ]]; then
+            echo "unsupported package name: $package" >&2
+            exit 1
+          fi
+          if [[ ! -f "$package/debian/changelog" ]]; then
+            echo "package not found: $package" >&2
+            exit 1
+          fi
+          changelog_version=$(cd "$package" && dpkg-parsechangelog -S Version)
+          if [[ "$changelog_version" != "$version" ]]; then
+            echo "tag version $version != changelog version $changelog_version" >&2
+            exit 1
+          fi
+          udeb="${package}_${version}_all.udeb"
+          printf 'package=%s\nversion=%s\nudeb=%s\n' \
+            "$package" "$version" "$udeb" >> "$GITHUB_OUTPUT"
+
+      - name: Build ${{ steps.meta.outputs.package }}
+        run: |
+          cd "${{ steps.meta.outputs.package }}"
+          dpkg-buildpackage -b -us -uc
+          test -f "../${{ steps.meta.outputs.udeb }}"
+
+      - name: Run tests
+        run: |
+          sh test/unit/run.sh
+          UDEBS="${{ steps.meta.outputs.udeb }}" bash test/static/run.sh
+
+      - name: Run lintian
+        run: lintian --fail-on error ./*.changes
+
+      - name: Write checksum
+        run: |
+          sha256sum "${{ steps.meta.outputs.udeb }}" > "${{ steps.meta.outputs.udeb }}.sha256"
+
+      - name: Upload release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: udeb
+          path: |
+            ${{ steps.meta.outputs.udeb }}
+            ${{ steps.meta.outputs.udeb }}.sha256
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v4
+        with:
+          name: udeb
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ needs.build.outputs.udeb }}
+            ${{ needs.build.outputs.udeb }}.sha256
+          generate_release_notes: true

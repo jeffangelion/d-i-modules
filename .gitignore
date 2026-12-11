@@ -1,0 +1,17 @@
+*.deb
+*.udeb
+*.dsc
+*.changes
+*.buildinfo
+*.tar.*
+**/debian/.debhelper/
+**/debian/tmp/
+**/debian/debhelper-build-stamp
+**/debian/files
+**/debian/*.substvars
+**/debian/*.debhelper.log
+**/debian/*.postrm.debhelper
+**/debian/netcfg-lag/
+**/debian/esp-raid/
+__pycache__/
+*.pyc

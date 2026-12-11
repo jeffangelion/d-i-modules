@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Debian ${{ matrix.debian }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Debian 11 is a best-effort target. Older releases do not provide
+          # the debhelper compatibility level used by the packages.
+          - debian: "11"
+            experimental: true
+          - debian: "12"
+            experimental: false
+          - debian: "13"
+            experimental: false
+    container: debian:${{ matrix.debian }}
+    continue-on-error: ${{ matrix.experimental }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates debhelper po-debconf dpkg-dev fakeroot \
+            shellcheck lintian
+
+      - name: Build udebs
+        run: make
+
+      - name: Run unit and static tests
+        run: make test
+
+      - name: Run lintian
+        if: matrix.debian == '13'
+        run: lintian --fail-on error ./*.changes
+
+      - name: Upload udebs
+        if: matrix.debian == '13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: udebs
+          path: "*.udeb"
+          if-no-files-found: error
